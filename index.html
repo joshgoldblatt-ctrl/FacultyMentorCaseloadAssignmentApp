@@ -1,429 +1,270 @@
+<!--
+================================================================================
+  App:          Faculty Mentor Caseload Management
+  Version:      1.6
+  Released:     December 8, 2026
+  Developed by: Josh Goldblatt using Claude
+================================================================================
+  CHANGELOG (most recent first)
+--------------------------------------------------------------------------------
+  v1.6  2026-12-08
+    - UI moved to the LaGuardia Standard Design, Mono, matching the other
+      Navigate apps (no change to parsing, assignment rules or the exported
+      CSV; the export is byte-for-byte the same as v1.5):
+      * Black, gray and white with one blue accent used only for meaning;
+        IBM Plex Sans and IBM Plex Mono; square corners, 1px frames, no
+        shadows or gradients; gray page with white panels; light and dark
+        themes follow the system setting; outline title icon after the h1.
+      * Primary buttons and the active tab are ink. Department headers and
+        department total rows are quiet wash bars instead of purple or red
+        bars. Utilization shows as a gray chip (darker = fuller) instead of
+        red / gold / green text.
+      * Status colors remain only where they carry a label: the alert
+        boxes, the "Full" badge and the reason for non-assignment.
+    - Headings, tabs, labels and buttons are in sentence case, and the
+      reasons for non-assignment shown on screen follow ("Department
+      excluded", "Mentors at capacity" and so on). Column names in the
+      required-column lists, the table headers that name a column, and all
+      CSV output are unchanged.
+    - One name everywhere: "Faculty Mentor Caseload Management" (the heading
+      previously added "System").
+    - Added this metadata block, the version header and a footer. Earlier
+      versions carried no version number in the file.
+
+  v1.5  2026-09-14
+    - Last version in the original design (committed to GitHub September 14,
+      2026). No changelog was kept before v1.6.
+================================================================================
+-->
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Faculty Mentor Caseload Management</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+/* ============================================================================
+   DESIGN TOKENS (LaGuardia Standard Design, Mono)
+   ========================================================================== */
+:root{
+  --page:#ebebe9; --paper:#ffffff; --wash:#f4f4f3; --ink:#141414; --muted:#5c5c5a; --faint:#8a8a87;
+  --line:#d6d6d3; --line-strong:#8a8a87; --key:#0b5c7a; --key-soft:#e3eef2;
+  --ok:#2f6b45; --ok-soft:#e3efe7; --warn:#7a5a0c; --warn-soft:#f1ede1; --danger:#9a2f22; --danger-soft:#f4e3e0;
+  --font-body:"IBM Plex Sans","Segoe UI",Helvetica,Arial,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --page:#0e0e0e; --paper:#151515; --wash:#1f1f1f; --ink:#ededeb; --muted:#a3a3a0; --faint:#7c7c79;
+    --line:#363634; --line-strong:#6e6e6b; --key:#7cc4de; --key-soft:#16303a;
+    --ok:#8fcaa3; --ok-soft:#17281d; --warn:#e2cf8f; --warn-soft:#2b2718;
+    --danger:#eba195; --danger-soft:#331b17;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --page:#0e0e0e; --paper:#151515; --wash:#1f1f1f; --ink:#ededeb; --muted:#a3a3a0; --faint:#7c7c79;
+  --line:#363634; --line-strong:#6e6e6b; --key:#7cc4de; --key-soft:#16303a;
+  --ok:#8fcaa3; --ok-soft:#17281d; --warn:#e2cf8f; --warn-soft:#2b2718;
+  --danger:#eba195; --danger-soft:#331b17;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;background:var(--page)}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5}
+@media print{html,body{background:#fff}}
+.container{max-width:1120px;margin:0 auto;padding:32px 20px 64px}
 
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-        }
+/* ---------- Headings and text ---------- */
+h1{font-size:30px;font-weight:600;line-height:1.15;margin:0;text-wrap:balance;display:flex;align-items:center;gap:10px}
+h1 .title-icon{flex:0 0 auto;width:28px;height:28px;color:var(--ink)}
+h2{font-size:19px;font-weight:600;margin:0 0 16px;text-wrap:balance}
+h3{font-size:15px;font-weight:600;margin:0}
+h4{font-size:12px;font-weight:600;margin:0;color:var(--muted);letter-spacing:.02em}
+h5{font-size:13.5px;font-weight:600;margin:0}
+p{margin:0}
+code,.mono{font-family:var(--font-mono);font-size:.9em}
+a{color:var(--key)}
+:focus-visible{outline:2px solid var(--key);outline-offset:2px}
+.note{font-size:13.5px;color:var(--muted);margin-bottom:16px;max-width:68ch}
 
-        .container {
-            max-width: 1400px;
-            margin: 0 auto;
-            background: rgba(255, 255, 255, 0.95);
-            border-radius: 20px;
-            padding: 30px;
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
-        }
+/* ---------- Header ---------- */
+.brand-row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;border-bottom:2px solid var(--ink);padding-bottom:20px;margin-bottom:28px}
+.subtitle{color:var(--muted);margin-top:8px;max-width:64ch}
+.meta-box{font-size:12.5px;color:var(--muted);line-height:1.7;display:grid;grid-template-columns:auto auto;gap:0 10px;align-content:end}
+.meta-box b{color:var(--ink);font-weight:600;text-align:right}
+.meta-box span{white-space:nowrap}
+footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--faint)}
 
-        h1 {
-            color: #333;
-            text-align: center;
-            margin-bottom: 30px;
-            font-size: 2.5em;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
+/* ---------- Upload ---------- */
+.upload-section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:20px}
+@media (max-width:820px){.upload-section{grid-template-columns:minmax(0,1fr)}}
+.upload-box{border:1px dashed var(--line-strong);padding:20px;background:var(--paper);display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.upload-box.uploaded{border-style:solid;border-color:var(--ink)}
+.file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.upload-label{font-size:13px;font-weight:600;line-height:1.2;cursor:pointer;display:inline-flex;align-items:center;padding:8px 16px;border:1px solid var(--ink);background:none;color:var(--ink)}
+.upload-label:hover{background:var(--wash)}
+.file-input:focus-visible + .upload-label{outline:2px solid var(--key);outline-offset:2px}
+.file-info{color:var(--muted);font-size:13px}
+.required-columns{align-self:stretch;text-align:left;padding:10px 12px;background:var(--wash);border:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.required-columns strong{display:block;font-size:12px;font-weight:600;margin-bottom:4px}
+.required-columns ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.required-columns code{color:var(--ink);font-size:12px}
 
-        .upload-section {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
-            margin-bottom: 30px;
-        }
+/* ---------- Buttons ---------- */
+.process-button,.generate-button,.export-button,.select-all-btn{font-family:var(--font-body);font-size:13px;font-weight:600;line-height:1.2;cursor:pointer;padding:8px 16px;border:1px solid var(--ink);border-radius:0}
+.process-button,.generate-button{background:var(--ink);color:var(--paper)}
+.process-button{display:block;margin-bottom:20px;padding:10px 22px;font-size:14px}
+.generate-button{margin-top:8px}
+.export-button{background:none;color:var(--ink);margin-top:20px}
+.export-button:hover{background:var(--wash)}
+.select-all-btn{background:none;color:var(--muted);border-color:var(--line);padding:4px 10px;font-size:12px;margin-bottom:8px}
+.select-all-btn:hover{border-color:var(--line-strong);color:var(--ink)}
+.process-button:disabled,.generate-button:disabled{opacity:.45;cursor:not-allowed}
 
-        .upload-box {
-            border: 2px dashed #667eea;
-            border-radius: 10px;
-            padding: 30px;
-            text-align: center;
-            background: #f8f9ff;
-            transition: all 0.3s ease;
-        }
+/* ---------- Progress ---------- */
+.progress-bar{width:100%;height:22px;background:var(--wash);border:1px solid var(--line);overflow:hidden;margin-bottom:20px;display:none}
+.progress-fill{height:100%;background:var(--ink);width:0%;transition:width .3s ease;display:flex;align-items:center;justify-content:center;color:var(--paper);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 
-        .upload-box:hover {
-            border-color: #764ba2;
-            background: #f0f2ff;
-        }
+/* ---------- Dashboard, stat cards ---------- */
+.dashboard{display:none;margin-top:28px}
+.dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:24px}
+.stat-card{background:var(--paper);border:1px solid var(--line-strong);padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.stat-card h3{font-size:12.5px;font-weight:600;color:var(--muted);order:0}
+.stat-value{font-size:30px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat-label{color:var(--muted);font-size:12.5px}
+.stat-card.reason h3{display:flex}
+.mini-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
+.mini-grid .mini-num{font-size:20px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums}
+.mini-grid .mini-lbl{font-size:12px;color:var(--muted)}
 
-        .upload-box.uploaded {
-            border-color: #4caf50;
-            background: #e8f5e9;
-        }
+/* ---------- Controls ---------- */
+.controls-section{background:var(--paper);border:1px solid var(--line-strong);padding:16px;margin-bottom:20px}
+.controls-section h3{margin:20px 0 12px;padding-top:16px;border-top:1px solid var(--line)}
+.control-group{margin-bottom:14px}
+.control-group label{display:block;margin-bottom:4px;font-size:12px;font-weight:600;color:var(--muted)}
+.control-group input[type="number"],.control-group select{font-family:var(--font-body);font-size:14px;padding:7px 10px;border:1px solid var(--line-strong);border-radius:0;background:var(--paper);color:var(--ink)}
+.limit-row{margin-bottom:10px}
+.limit-row input{width:80px}
+.checkbox-group{max-height:200px;overflow-y:auto;border:1px solid var(--line-strong);padding:8px;background:var(--paper)}
+.checkbox-item{display:flex;align-items:center;padding:4px 6px}
+.checkbox-item:hover{background:var(--wash)}
+.checkbox-item input[type="checkbox"]{margin:0 10px 0 0;accent-color:var(--ink)}
+.checkbox-item label{margin:0;font-size:13.5px;font-weight:400;color:var(--ink)}
+#postAssignmentStats h3{margin-bottom:12px}
 
-        .file-input {
-            display: none;
-        }
+/* ---------- Tables ---------- */
+.data-table{width:100%;background:var(--paper);border:1px solid var(--line-strong);overflow-x:auto;margin-bottom:20px}
+.data-table table{width:100%;border-collapse:collapse;font-size:13.5px}
+.data-table th{text-align:left;padding:7px 10px;font-weight:600;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line-strong);white-space:nowrap}
+.data-table th.group-head{background:var(--wash);color:var(--ink);font-size:13.5px;border-bottom:1px solid var(--line)}
+.data-table td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}
+.data-table tbody tr:last-child td{border-bottom:0}
+.data-table tr.total-row td{font-weight:600;background:var(--wash)}
+.data-table tr.dept-row td{font-weight:600;background:var(--wash);border-top:1px solid var(--line-strong)}
+.data-table tr.dept-row em{font-style:normal;font-weight:400;color:var(--muted)}
+.data-table tr.grand-row td{font-weight:600;background:var(--ink);color:var(--paper);border-bottom:0}
+.data-table td.sub-mark{padding-left:28px;color:var(--faint)}
 
-        .upload-label {
-            display: inline-block;
-            padding: 12px 24px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: transform 0.2s;
-        }
+/* ---------- Group headers (faculty details, unassigned analysis) ---------- */
+.dept-band{background:var(--wash);border:1px solid var(--line-strong);padding:12px 16px;margin:24px 0 10px}
+.dept-band h3,.dept-band h4{font-size:15px;font-weight:600;color:var(--ink);letter-spacing:0;margin:0}
+.dept-band .band-count{font-size:13.5px;color:var(--muted);margin-top:2px}
+.dept-band .mini-grid{margin-top:8px}
+.sub-band{border-left:3px solid var(--ink);padding:4px 0 4px 14px;margin:16px 0 10px}
+.sub-band h4{margin-bottom:8px}
+.sub-band .mini-grid{max-width:420px}
+.sub-panel{background:var(--paper);border:1px solid var(--line-strong);padding:14px 16px;margin:10px 0}
+.sub-panel h5{margin-bottom:10px}
+.sub-panel .split{display:grid;grid-template-columns:1fr 2fr;gap:16px}
+.sub-panel .reasons-lbl{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px}
+.reason-chip{border:1px solid var(--line);background:var(--wash);padding:3px 8px;font-size:12.5px;margin-bottom:5px}
+.sub-panel details{margin-top:12px}
+.sub-panel summary{cursor:pointer;color:var(--key);font-size:13.5px;font-weight:500}
+.sub-panel details .data-table{margin:10px 0 0}
 
-        .upload-label:hover {
-            transform: translateY(-2px);
-        }
+/* ---------- Chips and status ---------- */
+.util{display:inline-block;min-width:58px;text-align:right;padding:1px 8px;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:var(--wash);color:var(--ink)}
+.util.mid{background:var(--line);border-color:var(--line-strong)}
+.util.high{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:2px 8px;border:1px solid transparent}
+.badge.danger{background:var(--danger-soft);color:var(--danger)}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.status-ok{color:var(--ok);font-weight:600;padding:12px 0}
+.reason-text{color:var(--danger)}
 
-        .file-info {
-            margin-top: 15px;
-            color: #666;
-            font-size: 0.9em;
-        }
+/* ---------- Alerts ---------- */
+.alert{padding:10px 14px;margin-bottom:20px;display:none;font-size:13.5px;border:1px solid var(--line-strong);border-left-width:3px}
+.alert.warning{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
+.alert.success{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.alert.error{background:var(--danger-soft);border-color:var(--danger);color:var(--danger)}
 
-        .required-columns {
-            text-align: left;
-            margin-top: 15px;
-            padding: 10px;
-            background: white;
-            border-radius: 5px;
-            font-size: 0.85em;
-        }
-
-        .process-button {
-            display: block;
-            width: 100%;
-            padding: 15px;
-            background: linear-gradient(135deg, #4caf50 0%, #45a049 100%);
-            color: white;
-            border: none;
-            border-radius: 10px;
-            font-size: 1.1em;
-            font-weight: bold;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            margin-bottom: 20px;
-        }
-
-        .process-button:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(76, 175, 80, 0.3);
-        }
-
-        .process-button:disabled {
-            background: #ccc;
-            cursor: not-allowed;
-        }
-
-        .progress-bar {
-            width: 100%;
-            height: 30px;
-            background: #f0f0f0;
-            border-radius: 15px;
-            overflow: hidden;
-            margin-bottom: 20px;
-            display: none;
-        }
-
-        .progress-fill {
-            height: 100%;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            width: 0%;
-            transition: width 0.3s ease;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-weight: bold;
-        }
-
-        .dashboard {
-            display: none;
-            margin-top: 30px;
-        }
-
-        .dashboard-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 20px;
-            margin-bottom: 30px;
-        }
-
-        .stat-card {
-            background: white;
-            padding: 20px;
-            border-radius: 10px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            transition: transform 0.2s;
-        }
-
-        .stat-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
-        }
-
-        .stat-card h3 {
-            color: #667eea;
-            margin-bottom: 15px;
-            font-size: 1.2em;
-        }
-
-        .stat-value {
-            font-size: 2em;
-            font-weight: bold;
-            color: #333;
-        }
-
-        .stat-label {
-            color: #666;
-            font-size: 0.9em;
-            margin-top: 5px;
-        }
-
-        .controls-section {
-            background: #f8f9ff;
-            padding: 20px;
-            border-radius: 10px;
-            margin-bottom: 20px;
-        }
-
-        .control-group {
-            margin-bottom: 15px;
-        }
-
-        .control-group label {
-            display: block;
-            margin-bottom: 5px;
-            color: #333;
-            font-weight: 500;
-        }
-
-        .control-group input, .control-group select {
-            padding: 8px 12px;
-            border: 1px solid #ddd;
-            border-radius: 5px;
-            font-size: 1em;
-        }
-
-        .generate-button {
-            padding: 12px 24px;
-            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-size: 1em;
-            font-weight: bold;
-            cursor: pointer;
-            transition: all 0.3s ease;
-        }
-
-        .generate-button:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(255, 107, 107, 0.3);
-        }
-
-        .generate-button:disabled {
-            background: #ccc;
-            cursor: not-allowed;
-        }
-
-        .export-button {
-            padding: 12px 24px;
-            background: linear-gradient(135deg, #00bcd4 0%, #0097a7 100%);
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-size: 1em;
-            font-weight: bold;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            margin-top: 20px;
-        }
-
-        .export-button:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(0, 188, 212, 0.3);
-        }
-
-        .data-table {
-            width: 100%;
-            background: white;
-            border-radius: 10px;
-            overflow: hidden;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            margin-bottom: 20px;
-        }
-
-        .data-table table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        .data-table th {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 12px;
-            text-align: left;
-            font-weight: 600;
-        }
-
-        .data-table td {
-            padding: 10px 12px;
-            border-bottom: 1px solid #eee;
-        }
-
-        .data-table tr:hover {
-            background: #f8f9ff;
-        }
-
-        .alert {
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            display: none;
-        }
-
-        .alert.warning {
-            background: #fff3cd;
-            border: 1px solid #ffc107;
-            color: #856404;
-        }
-
-        .alert.success {
-            background: #d4edda;
-            border: 1px solid #28a745;
-            color: #155724;
-        }
-
-        .alert.error {
-            background: #f8d7da;
-            border: 1px solid #dc3545;
-            color: #721c24;
-        }
-
-        .tab-navigation {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 20px;
-            border-bottom: 2px solid #eee;
-        }
-
-        .tab-button {
-            padding: 10px 20px;
-            background: none;
-            border: none;
-            color: #666;
-            cursor: pointer;
-            font-size: 1em;
-            font-weight: 500;
-            transition: all 0.3s ease;
-            border-bottom: 3px solid transparent;
-            margin-bottom: -2px;
-        }
-
-        .tab-button.active {
-            color: #667eea;
-            border-bottom-color: #667eea;
-        }
-
-        .tab-content {
-            display: none;
-        }
-
-        .tab-content.active {
-            display: block;
-        }
-
-        .checkbox-group {
-            max-height: 200px;
-            overflow-y: auto;
-            border: 1px solid #ddd;
-            border-radius: 5px;
-            padding: 10px;
-            background: white;
-        }
-
-        .checkbox-item {
-            display: flex;
-            align-items: center;
-            padding: 5px;
-            margin-bottom: 5px;
-        }
-
-        .checkbox-item:hover {
-            background: #f8f9ff;
-        }
-
-        .checkbox-item input[type="checkbox"] {
-            margin-right: 10px;
-        }
-
-        .select-all-btn {
-            padding: 5px 10px;
-            background: #667eea;
-            color: white;
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-            font-size: 0.9em;
-            margin-bottom: 10px;
-        }
-
-        @keyframes pulse {
-            0% { opacity: 1; }
-            50% { opacity: 0.6; }
-            100% { opacity: 1; }
-        }
-
-        .loading {
-            animation: pulse 1.5s infinite;
-        }
+/* ---------- Tabs ---------- */
+.tab-navigation{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--line-strong);margin-bottom:24px}
+.tab-button{font-family:var(--font-body);font-size:14px;font-weight:500;background:none;color:var(--muted);border:1px solid transparent;border-bottom:0;padding:9px 18px;cursor:pointer}
+.tab-button:hover{color:var(--ink)}
+.tab-button.active{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.tab-content{display:none}
+.tab-content.active{display:block}
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>Faculty Mentor Caseload Management System</h1>
+        <header>
+            <div class="brand-row">
+                <div>
+                    <h1><span>Faculty Mentor Caseload Management</span><svg class="title-icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5.5" r="2.5"/><circle cx="5" cy="17.5" r="2"/><circle cx="12" cy="17.5" r="2"/><circle cx="19" cy="17.5" r="2"/><path d="M12 8v3.5"/><path d="M5 15.5v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/><path d="M12 11.5v4"/></svg></h1>
+                    <p class="subtitle">Assigns students without an active Faculty Mentor to mentors in their department and subdivision, within caseload limits, and exports the assignments.</p>
+                </div>
+                <div class="meta-box">
+                    <b>Version:</b><span>1.6</span>
+                    <b>Released:</b><span>December 8, 2026</span>
+                    <b>Developed by:</b><span>Josh Goldblatt using Claude</span>
+                </div>
+            </div>
+        </header>
 
         <!-- File Upload Section -->
         <div class="upload-section">
             <div class="upload-box" id="studentUploadBox">
-                <h3>Student File</h3>
+                <h3>Student file</h3>
                 <input type="file" id="studentFile" class="file-input" accept=".csv">
-                <label for="studentFile" class="upload-label">Choose Student CSV</label>
+                <label for="studentFile" class="upload-label">Choose student CSV</label>
                 <div class="file-info" id="studentFileInfo">No file selected</div>
                 <div class="required-columns">
-                    <strong>Required columns:</strong><br>
-                    • Student ID<br>
-                    • Student Academic Department<br>
-                    • Student Academic Department_sub<br>
-                    • Faculty Mentor (can be empty)<br>
-                    • Mentor ID (can be empty)
+                    <strong>Required columns:</strong>
+                    <ul>
+                        <li><code>Student ID</code></li>
+                        <li><code>Student Academic Department</code></li>
+                        <li><code>Student Academic Department_sub</code></li>
+                        <li><code>Faculty Mentor</code> (can be empty)</li>
+                        <li><code>Mentor ID</code> (can be empty)</li>
+                    </ul>
                 </div>
             </div>
 
             <div class="upload-box" id="facultyUploadBox">
-                <h3>Faculty Mentor File</h3>
+                <h3>Faculty mentor file</h3>
                 <input type="file" id="facultyFile" class="file-input" accept=".csv">
-                <label for="facultyFile" class="upload-label">Choose Faculty CSV</label>
+                <label for="facultyFile" class="upload-label">Choose faculty CSV</label>
                 <div class="file-info" id="facultyFileInfo">No file selected</div>
                 <div class="required-columns">
-                    <strong>Required columns:</strong><br>
-                    • DEPARTMENT<br>
-                    • DEPARTMENT_SUB<br>
-                    • DEPARTMENT_HOME<br>
-                    • Faculty Mentor<br>
-                    • Staff_ID
+                    <strong>Required columns:</strong>
+                    <ul>
+                        <li><code>DEPARTMENT</code></li>
+                        <li><code>DEPARTMENT_SUB</code></li>
+                        <li><code>DEPARTMENT_HOME</code></li>
+                        <li><code>Faculty Mentor</code></li>
+                        <li><code>Staff_ID</code></li>
+                    </ul>
                 </div>
             </div>
         </div>
 
-        <button id="processButton" class="process-button" disabled>Process Files</button>
+        <button id="processButton" class="process-button" disabled>Process files</button>
         
         <div class="progress-bar" id="progressBar">
             <div class="progress-fill" id="progressFill">0%</div>
@@ -435,104 +276,105 @@
         <div class="dashboard" id="dashboard">
             <div class="tab-navigation">
                 <button class="tab-button active" onclick="switchTab('overview')">Overview</button>
-                <button class="tab-button" onclick="switchTab('department')">By Department</button>
-                <button class="tab-button" onclick="switchTab('controls')">Assignment Controls</button>
-                <button class="tab-button" onclick="switchTab('deptSummary')" style="display:none;" id="deptSummaryTabBtn">Department Summary</button>
-                <button class="tab-button" onclick="switchTab('faculty')">Faculty Details</button>
-                <button class="tab-button" onclick="switchTab('orphaned')">Orphaned Students</button>
-                <button class="tab-button" onclick="switchTab('unassigned')" style="display:none;" id="unassignedTabBtn">Unassigned Analysis</button>
+                <button class="tab-button" onclick="switchTab('department')">By department</button>
+                <button class="tab-button" onclick="switchTab('controls')">Assignment controls</button>
+                <button class="tab-button" onclick="switchTab('deptSummary')" style="display:none;" id="deptSummaryTabBtn">Department summary</button>
+                <button class="tab-button" onclick="switchTab('faculty')">Faculty details</button>
+                <button class="tab-button" onclick="switchTab('orphaned')">Orphaned students</button>
+                <button class="tab-button" onclick="switchTab('unassigned')" style="display:none;" id="unassignedTabBtn">Unassigned analysis</button>
             </div>
 
             <!-- Overview Tab -->
             <div class="tab-content active" id="overviewTab">
-                <h2>Overall Statistics</h2>
+                <h2>Overall statistics</h2>
                 <div class="dashboard-grid" id="overallStats"></div>
             </div>
 
             <!-- Department Tab -->
             <div class="tab-content" id="departmentTab">
-                <h2>Department & Subdivision Statistics</h2>
+                <h2>Department &amp; subdivision statistics</h2>
                 <div id="departmentStats"></div>
             </div>
 
             <!-- Controls Tab -->
             <div class="tab-content" id="controlsTab">
-                <h2>Assignment Controls</h2>
+                <h2>Assignment controls</h2>
                 <div class="controls-section">
                     <div class="control-group">
-                        <label>Maximum Caseload Limit Type:</label>
+                        <label for="limitType">Maximum caseload limit type:</label>
                         <select id="limitType">
                             <option value="general">General (same for all)</option>
-                            <option value="department">By Department</option>
-                            <option value="subdivision">By Subdivision</option>
+                            <option value="department">By department</option>
+                            <option value="subdivision">By subdivision</option>
                         </select>
                     </div>
                     
                     <div class="control-group" id="generalLimitGroup">
-                        <label>Maximum Students per Mentor:</label>
+                        <label for="generalLimit">Maximum students per mentor:</label>
                         <input type="number" id="generalLimit" value="30" min="1">
                     </div>
 
                     <div class="control-group" id="departmentLimitsGroup" style="display:none;">
-                        <label>Department Limits:</label>
+                        <label>Department limits:</label>
                         <div id="departmentLimitsList"></div>
                     </div>
 
                     <div class="control-group" id="subdivisionLimitsGroup" style="display:none;">
-                        <label>Subdivision Limits:</label>
+                        <label>Subdivision limits:</label>
                         <div id="subdivisionLimitsList"></div>
                     </div>
 
-                    <h3 style="margin-top: 20px;">Exclusion Settings</h3>
+                    <h3>Exclusion settings</h3>
                     
                     <div class="control-group">
-                        <label>Exclude Departments from Assignment:</label>
-                        <button class="select-all-btn" onclick="toggleAllDepartments()">Toggle All</button>
+                        <label>Exclude departments from assignment:</label>
+                        <button class="select-all-btn" onclick="toggleAllDepartments()">Toggle all</button>
                         <div class="checkbox-group" id="departmentExclusions"></div>
                     </div>
 
                     <div class="control-group">
-                        <label>Exclude Subdivisions from Assignment:</label>
-                        <button class="select-all-btn" onclick="toggleAllSubdivisions()">Toggle All</button>
+                        <label>Exclude subdivisions from assignment:</label>
+                        <button class="select-all-btn" onclick="toggleAllSubdivisions()">Toggle all</button>
                         <div class="checkbox-group" id="subdivisionExclusions"></div>
                     </div>
 
-                    <button id="generateButton" class="generate-button">Generate Caseload Assignments</button>
+                    <button id="generateButton" class="generate-button">Generate caseload assignments</button>
                 </div>
 
                 <div id="postAssignmentStats" style="display:none;">
-                    <h3>Post-Assignment Statistics</h3>
+                    <h3>Post-assignment statistics</h3>
                     <div class="dashboard-grid" id="newStats"></div>
                 </div>
             </div>
 
             <!-- Faculty Details Tab -->
             <div class="tab-content" id="facultyTab">
-                <h2>Faculty Mentor Caseloads</h2>
+                <h2>Faculty mentor caseloads</h2>
                 <div id="facultyDetails"></div>
             </div>
 
             <!-- Orphaned Students Tab -->
             <div class="tab-content" id="orphanedTab">
-                <h2>Students with Inactive/Retired Mentors</h2>
+                <h2>Students with inactive/retired mentors</h2>
                 <div id="orphanedStudents"></div>
             </div>
 
             <!-- Unassigned Analysis Tab -->
             <div class="tab-content" id="unassignedTab">
-                <h2>Unassigned Students Analysis</h2>
+                <h2>Unassigned students analysis</h2>
                 <div id="unassignedAnalysis"></div>
             </div>
 
             <!-- Department Summary Tab -->
             <div class="tab-content" id="deptSummaryTab">
-                <h2>Department Summary (Post-Assignment)</h2>
-                <p style="color: #666; margin-bottom: 20px;">Summary statistics by Academic Department and Subdivision after new assignments.</p>
+                <h2>Department summary (post-assignment)</h2>
+                <p class="note">Summary statistics by academic department and subdivision after new assignments.</p>
                 <div id="deptSummaryContent"></div>
             </div>
 
             <button id="exportButton" class="export-button" style="display:none;">Copy to CSV</button>
         </div>
+        <footer>Faculty Mentor Caseload Management &middot; v1.6 &middot; December 8, 2026</footer>
     </div>
 
     <script>
@@ -758,31 +600,31 @@
             const container = document.getElementById('overallStats');
             container.innerHTML = `
                 <div class="stat-card">
-                    <h3>Total Students</h3>
+                    <h3>Total students</h3>
                     <div class="stat-value">${stats.total}</div>
                 </div>
                 <div class="stat-card">
-                    <h3>Currently Assigned</h3>
+                    <h3>Currently assigned</h3>
                     <div class="stat-value">${stats.assigned}</div>
                     <div class="stat-label">${((stats.assigned/stats.total)*100).toFixed(1)}% of total</div>
                 </div>
                 <div class="stat-card">
-                    <h3>Need Assignment</h3>
+                    <h3>Need assignment</h3>
                     <div class="stat-value">${stats.unassigned}</div>
                     <div class="stat-label">${((stats.unassigned/stats.total)*100).toFixed(1)}% of total</div>
                 </div>
                 <div class="stat-card">
-                    <h3>Active Mentors</h3>
+                    <h3>Active mentors</h3>
                     <div class="stat-value">${Object.keys(stats.facultyCaseloads).length}</div>
                     <div class="stat-label">With current assignments</div>
                 </div>
                 <div class="stat-card">
-                    <h3>Average Caseload</h3>
+                    <h3>Average caseload</h3>
                     <div class="stat-value">${stats.assigned > 0 ? (stats.assigned/Object.keys(stats.facultyCaseloads).length).toFixed(1) : 0}</div>
                     <div class="stat-label">Students per mentor</div>
                 </div>
                 <div class="stat-card">
-                    <h3>Orphaned Students</h3>
+                    <h3>Orphaned students</h3>
                     <div class="stat-value">${stats.orphaned.length}</div>
                     <div class="stat-label">Mentor no longer active</div>
                 </div>
@@ -799,14 +641,14 @@
                         <table>
                             <thead>
                                 <tr>
-                                    <th colspan="5">${dept}</th>
+                                    <th colspan="5" class="group-head">${dept}</th>
                                 </tr>
                                 <tr>
                                     <th>Subdivision</th>
                                     <th>Total</th>
                                     <th>Assigned</th>
                                     <th>Unassigned</th>
-                                    <th>Active Mentors</th>
+                                    <th>Active mentors</th>
                                 </tr>
                             </thead>
                             <tbody>`;
@@ -823,8 +665,8 @@
                 });
                 
                 html += `
-                        <tr style="font-weight: bold; background: #f8f9ff;">
-                            <td>Department Total</td>
+                        <tr class="total-row">
+                            <td>Department total</td>
                             <td>${deptData.total}</td>
                             <td>${deptData.assigned}</td>
                             <td>${deptData.unassigned}</td>
@@ -842,7 +684,7 @@
             const container = document.getElementById('orphanedStudents');
             
             if (orphaned.length === 0) {
-                container.innerHTML = '<p style="color: green;">No orphaned students found. All assigned students have active mentors.</p>';
+                container.innerHTML = '<p class="status-ok">No orphaned students found. All assigned students have active mentors.</p>';
                 return;
             }
             
@@ -858,8 +700,8 @@
                                 <th>Name</th>
                                 <th>Department</th>
                                 <th>Subdivision</th>
-                                <th>Previous Mentor</th>
-                                <th>Previous Mentor ID</th>
+                                <th>Previous mentor</th>
+                                <th>Previous mentor ID</th>
                             </tr>
                         </thead>
                         <tbody>`;
@@ -896,9 +738,9 @@
             let deptHtml = '';
             Object.keys(stats.departments).forEach(dept => {
                 deptHtml += `
-                    <div style="margin-bottom: 10px;">
+                    <div class="limit-row">
                         <label>${dept}:</label>
-                        <input type="number" class="dept-limit" data-dept="${dept}" value="30" min="1" style="width: 80px;">
+                        <input type="number" class="dept-limit" data-dept="${dept}" value="30" min="1">
                     </div>`;
             });
             deptLimitsList.innerHTML = deptHtml;
@@ -909,11 +751,11 @@
             Object.entries(stats.departments).forEach(([dept, deptData]) => {
                 Object.keys(deptData.subdivisions).forEach(subdiv => {
                     subdivHtml += `
-                        <div style="margin-bottom: 10px;">
+                        <div class="limit-row">
                             <label>${dept} - ${subdiv || '(No subdivision)'}:</label>
                             <input type="number" class="subdiv-limit" 
                                    data-dept="${dept}" data-subdiv="${subdiv}" 
-                                   value="30" min="1" style="width: 80px;">
+                                   value="30" min="1">
                         </div>`;
                 });
             });
@@ -1066,7 +908,7 @@
                 if (excludedDepts.has(dept)) {
                     unassignedStudents.push({
                         ...student,
-                        reason: 'Department Excluded',
+                        reason: 'Department excluded',
                         details: `${dept} is excluded from assignment`
                     });
                     return;
@@ -1076,7 +918,7 @@
                 if (excludedSubdivs.has(key)) {
                     unassignedStudents.push({
                         ...student,
-                        reason: 'Subdivision Excluded',
+                        reason: 'Subdivision excluded',
                         details: `${dept} - ${subdiv || '(No subdivision)'} is excluded from assignment`
                     });
                     return;
@@ -1093,7 +935,7 @@
                     
                     unassignedStudents.push({
                         ...student,
-                        reason: 'No Mentors Available',
+                        reason: 'No mentors available',
                         details: `No mentors found for ${dept} - ${subdiv || '(No subdivision)'}`
                     });
                     return;
@@ -1122,7 +964,7 @@
                     } else {
                         unassignedStudents.push({
                             ...student,
-                            reason: 'Mentors at Capacity',
+                            reason: 'Mentors at capacity',
                             details: `All mentors in ${dept} - ${subdiv || '(No subdivision)'} are at maximum capacity`
                         });
                     }
@@ -1140,7 +982,7 @@
                 if (allBATMentors.length === 0) {
                     unassignedStudents.push({
                         ...student,
-                        reason: 'No Mentors Available',
+                        reason: 'No mentors available',
                         details: `No BAT mentors available for flexible assignment`
                     });
                     return;
@@ -1166,7 +1008,7 @@
                 } else {
                     unassignedStudents.push({
                         ...student,
-                        reason: 'All BAT Mentors at Capacity',
+                        reason: 'All BAT mentors at capacity',
                         details: `All mentors in BAT department are at maximum capacity (tried flexible assignment)`
                     });
                 }
@@ -1206,16 +1048,16 @@
             
             newStats.innerHTML = `
                 <div class="stat-card">
-                    <h3>New Assignments</h3>
+                    <h3>New assignments</h3>
                     <div class="stat-value">${newAssignments.length}</div>
                 </div>
                 <div class="stat-card">
-                    <h3>Total Assigned After</h3>
+                    <h3>Total assigned after</h3>
                     <div class="stat-value">${totalAfter}</div>
                     <div class="stat-label">${((totalAfter/processedData.total)*100).toFixed(1)}% of total</div>
                 </div>
                 <div class="stat-card">
-                    <h3>Remaining Unassigned</h3>
+                    <h3>Remaining unassigned</h3>
                     <div class="stat-value">${remainingUnassigned}</div>
                     <div class="stat-label">${((remainingUnassigned/processedData.total)*100).toFixed(1)}% of total</div>
                 </div>
@@ -1255,20 +1097,20 @@
                 const deptAvgCaseload = deptTotalMentors > 0 ? (deptTotalStudents / deptTotalMentors).toFixed(1) : 0;
                 
                 html += `
-                    <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px; border-radius: 10px; margin: 20px 0 10px 0;">
-                        <h3 style="color: white; margin: 0;">${dept}</h3>
-                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 10px;">
+                    <div class="dept-band">
+                        <h3>${dept}</h3>
+                        <div class="mini-grid">
                             <div>
-                                <div style="font-size: 1.5em; font-weight: bold;">${deptTotalMentors}</div>
-                                <div style="font-size: 0.9em; opacity: 0.9;">Total Mentors</div>
+                                <div class="mini-num">${deptTotalMentors}</div>
+                                <div class="mini-lbl">Total mentors</div>
                             </div>
                             <div>
-                                <div style="font-size: 1.5em; font-weight: bold;">${deptTotalStudents}</div>
-                                <div style="font-size: 0.9em; opacity: 0.9;">Total Students</div>
+                                <div class="mini-num">${deptTotalStudents}</div>
+                                <div class="mini-lbl">Total students</div>
                             </div>
                             <div>
-                                <div style="font-size: 1.5em; font-weight: bold;">${deptAvgCaseload}</div>
-                                <div style="font-size: 0.9em; opacity: 0.9;">Avg Caseload</div>
+                                <div class="mini-num">${deptAvgCaseload}</div>
+                                <div class="mini-lbl">Avg caseload</div>
                             </div>
                         </div>
                     </div>`;
@@ -1283,20 +1125,20 @@
                     const subdivAvgCaseload = subdivTotalMentors > 0 ? (subdivTotalStudents / subdivTotalMentors).toFixed(1) : 0;
                     
                     html += `
-                        <div style="background: #f8f9ff; padding: 10px; border-radius: 8px; margin: 10px 0;">
-                            <h4 style="color: #667eea; margin: 0 0 10px 0;">${subdiv || '(No subdivision)'}</h4>
-                            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 15px;">
-                                <div style="background: white; padding: 10px; border-radius: 5px; text-align: center;">
-                                    <div style="font-size: 1.3em; font-weight: bold; color: #333;">${subdivTotalMentors}</div>
-                                    <div style="font-size: 0.85em; color: #666;">Mentors</div>
+                        <div class="sub-band">
+                            <h4>${subdiv || '(No subdivision)'}</h4>
+                            <div class="mini-grid">
+                                <div>
+                                    <div class="mini-num">${subdivTotalMentors}</div>
+                                    <div class="mini-lbl">Mentors</div>
                                 </div>
-                                <div style="background: white; padding: 10px; border-radius: 5px; text-align: center;">
-                                    <div style="font-size: 1.3em; font-weight: bold; color: #333;">${subdivTotalStudents}</div>
-                                    <div style="font-size: 0.85em; color: #666;">Students</div>
+                                <div>
+                                    <div class="mini-num">${subdivTotalStudents}</div>
+                                    <div class="mini-lbl">Students</div>
                                 </div>
-                                <div style="background: white; padding: 10px; border-radius: 5px; text-align: center;">
-                                    <div style="font-size: 1.3em; font-weight: bold; color: #333;">${subdivAvgCaseload}</div>
-                                    <div style="font-size: 0.85em; color: #666;">Avg Caseload</div>
+                                <div>
+                                    <div class="mini-num">${subdivAvgCaseload}</div>
+                                    <div class="mini-lbl">Avg caseload</div>
                                 </div>
                             </div>
                         </div>
@@ -1304,13 +1146,13 @@
                             <table>
                                 <thead>
                                     <tr>
-                                        <th>Mentor Name</th>
+                                        <th>Mentor name</th>
                                         <th>Pre-existing</th>
                                         <th>New</th>
                                         <th>Total</th>
-                                        <th>Max Capacity</th>
+                                        <th>Max capacity</th>
                                         <th>Utilization</th>
-                                        <th>Available Slots</th>
+                                        <th>Available slots</th>
                                     </tr>
                                 </thead>
                                 <tbody>`;
@@ -1318,7 +1160,7 @@
                     mentors.sort((a, b) => b.currentLoad - a.currentLoad);
                     mentors.forEach(mentor => {
                         const utilization = (mentor.currentLoad / mentor.maxLoad * 100).toFixed(1);
-                        const color = utilization >= 90 ? '#ff6b6b' : utilization >= 70 ? '#ffc107' : '#4caf50';
+                        const utilClass = utilization >= 90 ? 'util high' : utilization >= 70 ? 'util mid' : 'util';
                         const availableSlots = mentor.maxLoad - mentor.currentLoad;
                         html += `
                             <tr>
@@ -1327,8 +1169,8 @@
                                 <td>${mentor.newAssignments || 0}</td>
                                 <td><strong>${mentor.currentLoad}</strong></td>
                                 <td>${mentor.maxLoad}</td>
-                                <td><span style="color: ${color}; font-weight: bold;">${utilization}%</span></td>
-                                <td>${availableSlots > 0 ? availableSlots : '<span style="color: #ff6b6b;">Full</span>'}</td>
+                                <td><span class="${utilClass}">${utilization}%</span></td>
+                                <td>${availableSlots > 0 ? availableSlots : '<span class="badge danger">Full</span>'}</td>
                             </tr>`;
                     });
                     
@@ -1375,9 +1217,9 @@
                             <tr>
                                 <th>Academic Department</th>
                                 <th>Academic Department_sub</th>
-                                <th>Number of Mentors</th>
-                                <th>Number of Students</th>
-                                <th>Avg Caseload per Mentor</th>
+                                <th>Number of mentors</th>
+                                <th>Number of students</th>
+                                <th>Avg caseload per mentor</th>
                             </tr>
                         </thead>
                         <tbody>`;
@@ -1403,9 +1245,9 @@
 
                 // Department total row (highlighted)
                 html += `
-                    <tr style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; font-weight: bold;">
+                    <tr class="dept-row">
                         <td>${dept}</td>
-                        <td><em>(Department Total)</em></td>
+                        <td><em>(Department total)</em></td>
                         <td>${deptMentorCount}</td>
                         <td>${deptStudentCount}</td>
                         <td>${deptAvgCaseload}</td>
@@ -1422,7 +1264,7 @@
 
                     html += `
                         <tr>
-                            <td style="padding-left: 30px; color: #666;">↳</td>
+                            <td class="sub-mark">↳</td>
                             <td>${subdiv || '(No subdivision)'}</td>
                             <td>${subdivMentorCount}</td>
                             <td>${subdivStudentCount}</td>
@@ -1433,8 +1275,8 @@
 
             // Add grand total row
             html += `
-                    <tr style="background: #333; color: white; font-weight: bold; font-size: 1.1em;">
-                        <td colspan="2">GRAND TOTAL</td>
+                    <tr class="grand-row">
+                        <td colspan="2">Grand total</td>
                         <td>${grandTotalMentorCount}</td>
                         <td>${grandTotalStudents}</td>
                         <td>${grandAvgCaseload}</td>
@@ -1445,8 +1287,8 @@
                     </table>
                 </div>
 
-                <div style="margin-top: 30px;">
-                    <h3>Summary Cards by Department</h3>
+                <div style="margin-top: 28px;">
+                    <h3 style="margin-bottom: 12px;">Summary cards by department</h3>
                     <div class="dashboard-grid">`;
 
             sortedDepts.forEach(dept => {
@@ -1458,18 +1300,18 @@
                 html += `
                     <div class="stat-card">
                         <h3>${dept}</h3>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 10px;">
-                            <div style="text-align: center;">
-                                <div style="font-size: 1.5em; font-weight: bold; color: #667eea;">${deptMentorCount}</div>
-                                <div style="font-size: 0.8em; color: #666;">Mentors</div>
+                        <div class="mini-grid">
+                            <div>
+                                <div class="mini-num">${deptMentorCount}</div>
+                                <div class="mini-lbl">Mentors</div>
                             </div>
-                            <div style="text-align: center;">
-                                <div style="font-size: 1.5em; font-weight: bold; color: #4caf50;">${deptStudentCount}</div>
-                                <div style="font-size: 0.8em; color: #666;">Students</div>
+                            <div>
+                                <div class="mini-num">${deptStudentCount}</div>
+                                <div class="mini-lbl">Students</div>
                             </div>
-                            <div style="text-align: center;">
-                                <div style="font-size: 1.5em; font-weight: bold; color: #ff6b6b;">${deptAvgCaseload}</div>
-                                <div style="font-size: 0.8em; color: #666;">Avg Load</div>
+                            <div>
+                                <div class="mini-num">${deptAvgCaseload}</div>
+                                <div class="mini-lbl">Avg load</div>
                             </div>
                         </div>
                     </div>`;
@@ -1541,7 +1383,7 @@
             const container = document.getElementById('unassignedAnalysis');
             
             if (unassignedStudents.length === 0) {
-                container.innerHTML = '<p style="color: green; font-size: 1.2em; padding: 20px;">All eligible students were successfully assigned to mentors!</p>';
+                container.innerHTML = '<p class="status-ok">All eligible students were successfully assigned to mentors!</p>';
                 return;
             }
             
@@ -1579,24 +1421,17 @@
             });
             
             let html = `
-                <div class="alert warning" style="display: block; margin-bottom: 20px;">
+                <div class="alert warning" style="display: block;">
                     <strong>${unassignedStudents.length} students</strong> could not be assigned to mentors
                 </div>
                 
-                <h3>Summary by Reason</h3>
-                <div class="dashboard-grid" style="margin-bottom: 30px;">`;
+                <h3 style="margin-bottom: 12px;">Summary by reason</h3>
+                <div class="dashboard-grid">`;
             
             Object.entries(byReason).forEach(([reason, students]) => {
-                let iconColor = '#ff6b6b';
-                if (reason === 'Department Excluded' || reason === 'Subdivision Excluded') {
-                    iconColor = '#ffc107';
-                } else if (reason === 'No Mentors Available') {
-                    iconColor = '#dc3545';
-                }
-                
                 html += `
                     <div class="stat-card">
-                        <h3 style="color: ${iconColor};">${reason}</h3>
+                        <h3>${reason}</h3>
                         <div class="stat-value">${students.length}</div>
                         <div class="stat-label">${((students.length/unassignedStudents.length)*100).toFixed(1)}% of unassigned</div>
                     </div>`;
@@ -1604,7 +1439,7 @@
             
             html += `</div>
                 
-                <h3>Breakdown by Department & Subdivision</h3>`;
+                <h3>Breakdown by department &amp; subdivision</h3>`;
             
             Object.entries(byDepartment).forEach(([dept, subdivs]) => {
                 // Calculate department totals
@@ -1614,27 +1449,27 @@
                 });
                 
                 html += `
-                    <div style="background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%); color: white; padding: 15px; border-radius: 10px; margin: 20px 0 10px 0;">
-                        <h4 style="color: white; margin: 0;">${dept}</h4>
-                        <div style="font-size: 1.2em; margin-top: 5px;">
+                    <div class="dept-band">
+                        <h4>${dept}</h4>
+                        <div class="band-count">
                             ${deptTotal} unassigned students
                         </div>
                     </div>`;
                 
                 Object.entries(subdivs).forEach(([subdiv, subdivData]) => {
                     html += `
-                        <div style="background: #fff5f5; padding: 15px; border-radius: 8px; margin: 10px 0; border-left: 4px solid #ff6b6b;">
-                            <h5 style="color: #333; margin: 0 0 10px 0;">${subdiv || '(No subdivision)'}</h5>
-                            <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 15px;">
+                        <div class="sub-panel">
+                            <h5>${subdiv || '(No subdivision)'}</h5>
+                            <div class="split">
                                 <div>
-                                    <div style="font-size: 1.5em; font-weight: bold; color: #ff6b6b;">${subdivData.students.length}</div>
-                                    <div style="font-size: 0.9em; color: #666;">Unassigned Students</div>
+                                    <div class="mini-grid" style="grid-template-columns: 1fr; margin: 0;"><div><div class="mini-num">${subdivData.students.length}</div>
+                                    <div class="mini-lbl">Unassigned students</div></div></div>
                                 </div>
                                 <div>
-                                    <div style="font-size: 0.9em; color: #666; margin-bottom: 5px;">Reasons:</div>`;
+                                    <div class="reasons-lbl">Reasons:</div>`;
                     
                     Object.entries(subdivData.reasons).forEach(([reason, count]) => {
-                        html += `<div style="background: white; padding: 5px 10px; border-radius: 5px; margin-bottom: 5px;">
+                        html += `<div class="reason-chip">
                                     <strong>${reason}:</strong> ${count} student${count > 1 ? 's' : ''}
                                 </div>`;
                     });
@@ -1643,16 +1478,16 @@
                     
                     // Add student details table
                     html += `
-                        <details style="margin-top: 10px;">
-                            <summary style="cursor: pointer; color: #667eea; font-weight: 500;">View Student Details</summary>
-                            <div class="data-table" style="margin-top: 10px;">
+                        <details>
+                            <summary>View student details</summary>
+                            <div class="data-table">
                                 <table>
                                     <thead>
                                         <tr>
                                             <th>Student ID</th>
                                             <th>Name</th>
                                             <th>GPA</th>
-                                            <th>Reason Not Assigned</th>
+                                            <th>Reason not assigned</th>
                                         </tr>
                                     </thead>
                                     <tbody>`;
@@ -1663,7 +1498,7 @@
                                 <td>${student['Student ID']}</td>
                                 <td>${student['Name'] || 'N/A'}</td>
                                 <td>${student['Cumulative GPA'] || 'N/A'}</td>
-                                <td style="color: #dc3545;">${student.reason}</td>
+                                <td class="reason-text">${student.reason}</td>
                             </tr>`;
                     });
                     
